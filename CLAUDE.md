@@ -8,7 +8,7 @@ The Flutter app lives in a separate repo (`dormmate_app`).
 
 ```
 python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env            # set MONGODB_URI; mongomock:// works for a quick look
+cp .env.example .env            # set MONGODB_URI; mongomock:// seeds itself in memory on startup
 python -m scripts.seed          # sample profiles + demo account (demo / dormmate-demo)
 uvicorn app.app:app --reload    # http://127.0.0.1:8000/docs
 pytest -q                       # must pass before every commit
