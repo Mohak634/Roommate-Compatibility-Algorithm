@@ -1,4 +1,6 @@
+import os
 import sys
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,14 +14,28 @@ for stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-app = FastAPI(title="DormMate API")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # An in-memory database starts empty in every process, so seed it here;
+    # otherwise `MONGODB_URI=mongomock:// uvicorn ...` has no profiles and no
+    # demo account. Real databases are seeded once with `python -m scripts.seed`.
+    if os.getenv("MONGODB_URI", "").startswith("mongomock://"):
+        from scripts.seed import main as seed_demo_data
 
-# Allow local dev frontends (Flutter web uses a dynamic port; Next.js uses
-# 3000). Auth is stateless JSON (no cookies), so a wildcard origin is fine
-# here — keep allow_credentials False to satisfy the browser's CORS rules.
+        seed_demo_data()
+    yield
+
+
+app = FastAPI(title="DormMate API", lifespan=lifespan)
+
+# CORS: in production set ALLOWED_ORIGINS to a comma-separated list of the
+# frontend URLs (e.g. the deployed Flutter web app). Unset means "*" for local
+# dev (Flutter web uses a dynamic port). Auth is stateless JSON (no cookies),
+# so keep allow_credentials False to satisfy the browser's CORS rules.
+_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
